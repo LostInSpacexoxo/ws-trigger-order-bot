@@ -7,7 +7,8 @@ npm install -g github:LostInSpacexoxo/ws-trigger-order-bot
 npm install github:LostInSpacexoxo/ws-trigger-order-bot
 ```
 
-> **Hyperliquid live-write notice**  
+> **Hyperliquid live-write notice**
+>
 > Live Hyperliquid writes can set the referral code `SIEBLY` and trigger main-wallet approval of a **0.1% builder fee**. The CLI prints this notice to stderr before accessing a targeted Hyperliquid account in live mode.
 
 Watch a venue's bid, ask, mid or last trade and place a limit or immediate-or-cancel order on another venue when a condition fires. Public feeds and order planning work without credentials. Execution defaults to a journaled simulation. The bot uses the Siebly SDKs because they make request signing, WebSocket reconnects and TypeScript types easy to use. The SDKs supply their built-in broker and referral attribution.
