@@ -19,7 +19,7 @@ export interface Venue {
   place(plan: Plan): Promise<Ack>
   cancel(id: string): Promise<void>
 }
-export const D = Decimal.clone({ precision: 128 })
+export const D = Decimal.clone({ precision: 256 })
 export function decimal(value: unknown, zero = false) {
   const s = String(value)
   if (s.length > 60 || !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(s)) throw new BotError('Expected an unsigned decimal')

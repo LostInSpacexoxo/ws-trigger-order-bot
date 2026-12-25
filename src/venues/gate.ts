@@ -1,7 +1,7 @@
 import { BotError } from '../errors.js'
 import { RestClient } from 'gateio-api'
 import type { Product } from '../model.js'
-import { native, orderId, rules, tick, unit, exactNumber, type Config, type Rest } from './common.js'
+import { completePage, native, orderId, rules, tick, unit, exactNumber, type Config, type Rest } from './common.js'
 export function gate(p:Product,c:Config):Rest {
   const sdk = new RestClient(c), pair = native(p), spot = p.market === 'spot'
   const f = {settle:'usdt' as const,contract:pair}
@@ -25,8 +25,8 @@ export function gate(p:Product,c:Config):Rest {
       return tick(p,b.bids?.[0]?.p,b.asks?.[0]?.p)
     },
     async openOrders() {
-      if (spot) return (await sdk.getSpotOrders({currency_pair:pair,status:'open',account:'spot'})).map(o => orderId(o.id))
-      return (await sdk.getFuturesOrders({...f,status:'open'})).map(o => orderId(o.id))
+      if (spot) return completePage(await sdk.getSpotOrders({currency_pair:pair,status:'open',account:'spot',limit:100}),100).map(o => orderId(o.id))
+      return completePage(await sdk.getFuturesOrders({...f,status:'open',limit:100}),100).map(o => orderId(o.id))
     },
     async place(o) {
       const tif = o.tif === 'IOC' ? 'ioc' : 'gtc'

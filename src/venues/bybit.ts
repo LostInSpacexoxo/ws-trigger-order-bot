@@ -20,7 +20,11 @@ export function bybit(p:Product,c:Config):Rest {
       const [b] = (category === 'spot' ? ok(await sdk.getTickers({category,symbol})).list : ok(await sdk.getTickers({category,symbol})).list)
       return tick(p,b.bid1Price,b.ask1Price,b.lastPrice)
     },
-    async openOrders() { return ok(await sdk.getActiveOrders({category,symbol,openOnly:0})).list.map(x => orderId(x.orderId)) },
+    async openOrders() {
+      const page = ok(await sdk.getActiveOrders({category,symbol,openOnly:0,limit:50}))
+      if (page.nextPageCursor) throw new BotError('Open order result truncated')
+      return page.list.map(x => orderId(x.orderId))
+    },
     async place(o) {
       const r = ok(await sdk.submitOrder({category,symbol,orderType:'Limit',side:o.side === 'buy' ? 'Buy' : 'Sell',qty:o.size,price:o.price,timeInForce:o.tif}))
       return {id:orderId(r.orderId)}

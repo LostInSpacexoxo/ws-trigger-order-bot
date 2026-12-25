@@ -15,7 +15,8 @@ import { okx } from './okx.js'
 import { bitget } from './bitget.js'
 
 export const HYPERLIQUID_NOTICE = 'Hyperliquid live writes can set the referral code SIEBLY and trigger main-wallet approval of a 0.1% builder fee.'
-export function connectVenue(p:Product,live = false,env:NodeJS.ProcessEnv = process.env,localOrigin?:string) {
+export function connectVenue(product:Product,live = false,env:NodeJS.ProcessEnv = process.env,localOrigin?:string) {
+  const p = {exchange:product.exchange,market:product.market,symbol:product.symbol}
   validateProduct(p)
   const c:Config = {}
   if (localOrigin) {

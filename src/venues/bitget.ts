@@ -1,7 +1,7 @@
 import { BotError } from '../errors.js'
 import { RestClientV2 } from 'bitget-api'
 import { D, type Product } from '../model.js'
-import { native, orderId, rules, tick, unit, type Config, type Rest } from './common.js'
+import { completePage, native, orderId, rules, tick, unit, type Config, type Rest } from './common.js'
 export function bitget(p:Product,c:Config):Rest {
   const sdk = new RestClientV2(c), symbol = native(p), spot = p.market === 'spot'
   const productType = 'USDT-FUTURES', marginCoin = 'USDT'
@@ -20,8 +20,12 @@ export function bitget(p:Product,c:Config):Rest {
       return tick(p,b.bidPr,b.askPr,b.lastPr,Number(b.ts))
     },
     async openOrders() {
-      const rows = spot ? (await sdk.getSpotOpenOrders({symbol})).data : (await sdk.getFuturesOpenOrders({symbol,productType})).data.entrustedList
-      return (rows ?? []).map(x => orderId(x.orderId))
+      if (spot) return completePage((await sdk.getSpotOpenOrders({symbol,limit:'100'})).data,100).map(o => orderId(o.orderId))
+      const pages = await Promise.all((['live','partially_filled'] as const).map(async status => {
+        const page = await sdk.getFuturesOpenOrders({symbol,productType,status,limit:'100'})
+        return completePage(page.data.entrustedList ?? [],100).map(o => orderId(o.orderId))
+      }))
+      return [...new Set(pages.flat())]
     },
     async place(o) {
       const args = {symbol,side:o.side,price:o.price,size:o.size,orderType:'limit' as const,force:o.tif === 'IOC' ? 'ioc' as const : 'gtc' as const}

@@ -2,10 +2,12 @@ import { BotError } from './errors.js'
 import { randomUUID } from 'node:crypto'
 import { Journal } from './journal.js'
 import { DEFAULT_LIMITS, planOrder, validateLimits } from './planner.js'
+import type { Evidence } from './journal.js'
 import type { Limits } from './planner.js'
+import { sameProduct } from './model.js'
 import type { Venue, Action, Product } from './model.js'
 
-export interface ExecutionOptions { live?:boolean; account?:string; limits?:Limits; key?:string }
+export interface ExecutionOptions { live?:boolean; account?:string; limits?:Limits; key?:string; trigger?: Evidence }
 export function executeOrder(j:Journal, venue:Venue, action:Action, options:ExecutionOptions = {}) {
   return j.exclusive(async () => {
     const limits = options.limits ?? DEFAULT_LIMITS
@@ -20,11 +22,14 @@ export function executeOrder(j:Journal, venue:Venue, action:Action, options:Exec
     if (group.length >= limits.maxTriggers) throw new BotError('Trigger cap reached')
     if (group.some(e => Date.now() < Math.max(e.intent.at + limits.cooldownMs,e.intent.cooldownUntil))) throw new BotError('Cooldown active')
     const pending = group.filter(e => !e.terminal)
-    if (pending.length >= limits.maxOpenOrders || (live && (await venue.openOrders()).length >= limits.maxOpenOrders)) throw new BotError('Open order cap reached')
+    if (live && pending.some(e => !e.ack)) throw new BotError('Unacknowledged live intent requires reconciliation')
+    const open = new Set(live ? await venue.openOrders() : [])
+    const unlisted = pending.filter(e => !sameProduct(e.intent.plan,action) || e.intent.account !== options.account || !e.ack || !open.has(e.ack.id))
+    if (open.size + unlisted.length >= limits.maxOpenOrders) throw new BotError('Open order cap reached')
     const rules = await venue.rules()
     const plan = planOrder(action,rules,await venue.snapshot(),limits)
     const at = Date.now()
-    j.append({type:'intent',key,at,live,plan,cooldownUntil:at+limits.cooldownMs,account:live ? options.account : undefined})
+    j.append({type:'intent',key,at,live,plan,trigger:options.trigger,cooldownUntil:at+limits.cooldownMs,account:live ? options.account : undefined})
     if (live) {
       const ack = await venue.place(plan)
       j.append({type:'ack', key,at:Date.now(),id:ack.id})

@@ -2,9 +2,11 @@ import { BotError } from './errors.js'
 import { closeSync, fsyncSync, openSync, readFileSync, unlinkSync, writeFileSync, constants, fstatSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { decimal, integer, validateProduct } from './model.js'
-import type { Plan } from './model.js'
+import type { Rule } from './triggers.js'
+import type { Plan, Tick } from './model.js'
 
-type Intent = { type:'intent'; key:string; at:number; live:boolean; plan:Plan; cooldownUntil:number; account?:string }
+export interface Evidence { rule:Rule; tick:Tick }
+type Intent = { type:'intent'; key:string; at:number; live:boolean; plan:Plan; trigger?:Evidence; cooldownUntil:number; account?:string }
 type AckRecord = { type:'ack'; key:string; at:number; id:string }
 type Terminal = { type:'terminal'; key:string; at:number; outcome:'simulated'|'closed'|'cancelled' }
 export type JournalRecord = Intent | AckRecord | Terminal
@@ -35,6 +37,17 @@ function replay(content:string) {
   return entries
 }
 export function readJournal(path:string) { return [...replay(readFileSync(path,'utf8')).values()] }
+export function journalStatus(path:string, now = Date.now()) {
+  const orders = readJournal(path)
+  function mode(live:boolean) {
+    const group = orders.filter(e => e.intent.live === live)
+    const cooldownUntil = group.reduce((latest,e) => Math.max(latest,e.intent.cooldownUntil),0)
+    return {triggers:group.length,cooldownUntil,coolingDown:now < cooldownUntil,
+      unacknowledged:group.filter(e => !e.ack && !e.terminal).length,
+      acknowledgedOpen:group.filter(e => e.ack && !e.terminal).length}
+  }
+  return {type:'status',triggers:orders.length,dryRun:mode(false),live:mode(true),orders}
+}
 export class Journal {
   private fd:number
   private state:Map<string,Entry>

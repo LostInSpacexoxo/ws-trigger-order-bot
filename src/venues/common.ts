@@ -18,8 +18,8 @@ export function value(v:unknown) {
   if (typeof v === 'number' && (!Number.isFinite(v) || Math.abs(v) > Number.MAX_SAFE_INTEGER)) throw new BotError('Unsafe SDK number')
   return decimal(new D(v).toFixed(),true).toFixed()
 }
-export function rules(tick:unknown, lot:unknown, minSize:unknown, minNotional:unknown, multiplier:unknown = 1):Rules {
-  return { tick:decimal(value(tick)).toFixed(), lot:decimal(value(lot)).toFixed(), minSize:value(minSize), minNotional:value(minNotional), multiplier:decimal(value(multiplier)).toFixed() }
+export function rules(tick:unknown, lot:unknown, minSize:unknown, minNotional:unknown, ...contract:[] | [unknown]):Rules {
+  return { tick:decimal(value(tick)).toFixed(), lot:decimal(value(lot)).toFixed(), minSize:value(minSize), minNotional:value(minNotional), multiplier:decimal(value(contract.length ? contract[0] : 1)).toFixed() }
 }
 export function tick(p:Product,bid:unknown,ask:unknown,last?:unknown,at = Date.now()):Tick {
   const t = { ...p,at,bid:bid == null ? undefined : value(bid),ask:ask == null ? undefined : value(ask),last:last == null ? undefined : value(last) }
@@ -43,10 +43,15 @@ export function native(p:Product) {
     case 'gate': return b+'_'+q
     case 'kucoin': return perp ? (b === 'BTC' ? 'XBT' : b)+q+'M' : b+'-'+q
     case 'kraken': return perp ? 'PF_'+(b === 'BTC' ? 'XBT' : b)+q : p.symbol
-    case 'coinbase': return perp ? b+'-PERP-INTX' : b+'-'+q
+    case 'coinbase': return perp ? b+'_'+q+'-PERPETUAL' : b+'-'+q
     case 'okx': return b+'-'+q+(perp ? '-SWAP' : '')
     case 'htx': return perp ? b+'-'+q : (b+q).toLowerCase()
     case 'hyperliquid': return perp ? b : p.symbol
     default: return b+q
   }
+}
+
+export function completePage<T>(items:T[],limit:number):T[] {
+  if (items.length >= limit) throw new BotError('Open order result truncated')
+  return items
 }

@@ -35,6 +35,10 @@ export function normalizeMessage(p:Product, message:unknown, symbol = native(p))
       if (d) add(m.topic?.split(':')[1],d.bestBid ?? d.bestBidPrice,d.bestAsk ?? d.bestAskPrice,d.price,d.time)
       break
     case 'coinbase':
+      if (m.params?.data) {
+        const x = m.params.data
+        add(x.instrument_name,x.best_bid_price,x.best_ask_price,x.last_price,x.timestamp)
+      }
       for (const event of m.events ?? []) for (const x of event.tickers ?? []) add(x.product_id,x.best_bid,x.best_ask,x.price,m.timestamp)
       break
     case 'kraken':
@@ -103,7 +107,7 @@ export function subscribeSdk(p:Product,symbol:string,wsUrl:string|undefined,onTi
     }
     case 'coinbase': {
       const ws = new Coinbase(options,logger)
-      return start(ws,'update',()=>ws.subscribe({topic:'ticker',payload:{product_ids:[symbol]}},'advTradeMarketData'))
+      return start(ws,'update',()=>spot ? ws.subscribe({topic:'ticker',payload:{product_ids:[symbol]}},'advTradeMarketData') : ws.subscribe('ticker.'+symbol+'.100ms','advTradeGlobalMarketData'))
     }
     case 'kraken': {
       const ws = new Kraken(options,logger)
@@ -111,7 +115,7 @@ export function subscribeSdk(p:Product,symbol:string,wsUrl:string|undefined,onTi
     }
     case 'htx': {
       const ws = new Htx(options,logger)
-      return start(ws,'message',()=>ws.subscribe('market.'+symbol+(spot ? '.ticker' : '.detail'),spot ? 'spotPublic' : 'linearSwapPublic'))
+      return start(ws,'message',()=>ws.subscribe(spot ? 'market.'+symbol+'.ticker' : ['market.'+symbol+'.bbo','market.'+symbol+'.detail'],spot ? 'spotPublic' : 'linearSwapPublic'))
     }
     case 'hyperliquid': {
       const ws = new Hyperliquid(options,logger)

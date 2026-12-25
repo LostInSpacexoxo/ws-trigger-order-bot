@@ -1,7 +1,7 @@
 import { BotError } from '../errors.js'
 import { SpotClient,FuturesClient } from '@siebly/htx-api'
 import type { Product } from '../model.js'
-import { native, orderId, rules, tick, unit, exactNumber, type Config, type Rest } from './common.js'
+import { completePage, native, orderId, rules, tick, unit, exactNumber, type Config, type Rest } from './common.js'
 export function htx(p:Product,c:Config):Rest {
   const symbol = native(p), spot = p.market === 'spot'
   const s = new SpotClient(c), f = new FuturesClient(c)
@@ -20,7 +20,7 @@ export function htx(p:Product,c:Config):Rest {
       return tick(p,b.bid[0],b.ask[0],b.close)
     },
     async openOrders() {
-      if (spot) return (await s.getOpenOrders({symbol,'account-id':c.accountId})).data.map(o => orderId(o.id))
+      if (spot) return completePage((await s.getOpenOrders({symbol,'account-id':c.accountId,size:100})).data,100).map(o => orderId(o.id))
       const page = (await f.getLinearSwapCrossOpenOrders({contract_code:symbol})).data
       if (page.total_page > 1) throw new BotError('Open order result truncated')
       return page.orders.map(o => orderId(o.order_id_str))

@@ -42,6 +42,7 @@ export class TriggerEvaluator {
     const {rule} = this
     if (!rule.watches.some(w => w.exchange === t.exchange && w.symbol === t.symbol && w.market === t.market) ||
         now - t.at > this.maxAgeMs || t.at > now || t.at < (this.books.get(t.exchange)?.at ?? 0)) return false
+    if (rule.type === 'spread-above' && (!t.bid || !t.ask)) return false
     this.books.set(t.exchange, t)
     let key: string = t.exchange
     let met: boolean

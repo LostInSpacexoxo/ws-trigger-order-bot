@@ -101,3 +101,19 @@ test('ambiguous writes keep their intent after restart and never resubmit on rep
   await assert.rejects(executeOrder(replay,sdk,action,{...opts,key:'new'}),/Trigger cap/)
   replay.close()
 })
+test('a trade-only message cannot rearm a spread or refresh a stale book',()=>{
+  const other = {...p,exchange:'okx'}
+  const e = new TriggerEvaluator({type:'spread-above',watches:[p,other],threshold:'1'})
+  e.update(book('101'))
+  assert.ok(e.update(book('100',other)))
+  assert.equal(e.update({...p,at:Date.now(),last:'100'}),false)
+  assert.equal(e.update(book('101')),false)
+})
+test('unacknowledged live intent blocks further keys even when trigger budget remains',async t=>{
+  const j = new Journal(fixture(t)), sdk = venue()
+  sdk.place = async()=>{throw Error('timeout')}
+  const opts = {live:true,account:'fixture-account',limits:{...DEFAULT_LIMITS,maxTriggers:5,cooldownMs:0}}
+  await assert.rejects(executeOrder(j,sdk,action,opts),/timeout/)
+  await assert.rejects(executeOrder(j,sdk,action,opts),/reconciliation/)
+  j.close()
+})

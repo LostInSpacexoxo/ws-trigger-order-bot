@@ -43,5 +43,5 @@ test('actual CLI watch, plan, run, restart, status and cancel on a deterministic
   assert.equal((await run('status','--journal',journal))[0].triggers,1)
   assert.deepEqual(await run('cancel','--journal',journal),[{type:'cancel',orders:[]}])
   await writeFile(journal,'')
-  assert.deepEqual(await run('status','--journal',journal),[{type:'status',triggers:0,orders:[]}])
+  assert.deepEqual((await run('status','--journal',journal))[0].dryRun,{triggers:0,cooldownUntil:0,coolingDown:false,unacknowledged:0,acknowledgedOpen:0})
 })

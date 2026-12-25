@@ -1,7 +1,7 @@
 import { BotError } from './errors.js'
-import { decimal, integer, validateProduct, type Product, type Action } from './model.js'
+import { decimal, integer, validateProduct, sameProduct, type Product, type Action } from './model.js'
 import { DEFAULT_LIMITS, planOrder, validateLimits } from './planner.js'
-import { Journal, readJournal } from './journal.js'
+import { Journal, journalStatus } from './journal.js'
 import { cancelOwned, executeOrder } from './executor.js'
 import { connectVenue, HYPERLIQUID_NOTICE } from './venues/index.js'
 import { TriggerEvaluator, type Rule } from './triggers.js'
@@ -48,9 +48,11 @@ export async function command(args:string[], connect = connectVenue, print = (v:
   if (v.has('help')) { console.log(help); return }
   const live = v.has('live'), path = v.get('journal') ?? 'ws-trigger-orders.jsonl'
   if (live && cmd !== 'run' && cmd !== 'cancel') throw new BotError('--live applies to run or cancel')
+  if (cmd === 'status' || cmd === 'cancel') {
+    for (const key of v.keys()) if (key !== 'journal' && key !== 'live') throw new BotError('This command accepts only journal options')
+  }
   if (cmd === 'status') {
-    const orders = readJournal(path)
-    print({type:'status',triggers:orders.length,orders})
+    print(journalStatus(path))
     return
   }
   let warned = false
@@ -99,6 +101,7 @@ export async function command(args:string[], connect = connectVenue, print = (v:
   }
   const dest = action ? target(action) : undefined
   if (cmd === 'plan' && action && dest) {
+    await Promise.all(watches.filter(p => !sameProduct(p,action)).map(p => connect(p,false).venue.rules()))
     print({type:'plan',live:false,plan:planOrder(action,await dest.venue.rules(),await dest.venue.snapshot(),limits)})
     return
   }
@@ -120,7 +123,7 @@ export async function command(args:string[], connect = connectVenue, print = (v:
       if (!rule?.update(tick) || Date.now() < until) continue
       print({type:'trigger',trigger:rule.rule.type,exchange:tick.exchange,at:tick.at})
       if (j && action && dest) {
-        const entry = await executeOrder(j,dest.venue,action,{live,account:dest.account,limits})
+        const entry = await executeOrder(j,dest.venue,action,{live,account:dest.account,limits,trigger:{rule:rule.rule,tick}})
         print({type:'order',...entry})
       }
       until = Date.now()+limits.cooldownMs
