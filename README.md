@@ -149,4 +149,27 @@ The offline suite uses loopback HTTP and WebSocket servers with disposable test 
 
 `npm run test:live` is a separate, opt-in check of public instrument rules and WebSocket ticks on all ten venues. It uses keyless clients. Regional restrictions and exchange availability can affect its results.
 
+
+### Observed live keyless output
+
+```sh
+ws-trigger-order-bot watch --watch-exchange binance --market spot --symbol BTC/USDT --cycles 2 --duration-ms 10000
+```
+
+```jsonl
+{"type":"tick","exchange":"binance","market":"spot","symbol":"BTC/USDT","at":1798165855157,"bid":"49529.7","ask":"49529.71"}
+{"type":"tick","exchange":"binance","market":"spot","symbol":"BTC/USDT","at":1798165855159,"bid":"49529.7","ask":"49529.71"}
+```
+
+```sh
+ws-trigger-order-bot plan --watch-exchange binance --symbol BTC/USDT \
+  --trigger price-above --threshold 95000 --action-exchange gate --side buy --size 0.001 --tif IOC
+```
+
+```json
+{"type":"plan","live":false,"plan":{"exchange":"gate","market":"spot","symbol":"BTC/USDT","side":"buy","size":"0.001","price":"49529.1","tif":"IOC","notional":"49.5291"}}
+```
+
+`npm run test:live` passed on all 10 venues (Gate, KuCoin, Coinbase, Hyperliquid, Kraken, HTX, Binance, Bybit, OKX, Bitget) with live keyless instrument rules and WebSocket ticks.
+
 [MIT license](LICENSE)

@@ -157,7 +157,11 @@ export function subscribeSdk(
   }
   switch (p.exchange) {
     case 'binance': {
-      const ws = new Binance(options, logger),
+      const binanceOptions =
+        wsUrl || !spot
+          ? options
+          : { wsUrl: 'wss://data-stream.binance.vision' }
+      const ws = new Binance(binanceOptions, logger),
         market = spot ? 'spot' : 'usdm'
       return start(ws, 'message', () => [
         ws.subscribeSymbolBookTicker(symbol, market),

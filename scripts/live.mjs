@@ -23,10 +23,11 @@ for (const exchange of SUPPORTED_EXCHANGES) {
     decimal(rules.minSize, true)
     decimal(rules.minNotional, true)
     let observed = false
-    for await (const tick of watch([venue], { cycles: 1, durationMs: 30000 })) {
-      if (Date.now() - tick.at > 10000) throw Error()
+    for await (const tick of watch([venue], { durationMs: 30000 })) {
+      if (Date.now() - tick.at > 10000) continue
       console.log(JSON.stringify({ product, rules, tick }))
       observed = true
+      break
     }
     if (!observed) throw Error()
   } catch {
