@@ -1,0 +1,33 @@
+import { BotError } from '../errors.js'
+import { RestClientV2 } from 'bitget-api'
+import { D, type Product } from '../model.js'
+import { native, orderId, rules, tick, unit, type Config, type Rest } from './common.js'
+export function bitget(p:Product,c:Config):Rest {
+  const sdk = new RestClientV2(c), symbol = native(p), spot = p.market === 'spot'
+  const productType = 'USDT-FUTURES', marginCoin = 'USDT'
+  if (!spot && !p.symbol.endsWith('/USDT')) throw new BotError('Bitget perp requires USDT')
+  return {
+    async rules() {
+      if (spot) {
+        const [i] = (await sdk.getSpotSymbolInfo({symbol})).data
+        return rules(unit(i.pricePrecision),unit(i.quantityPrecision),i.minTradeAmount,i.minTradeUSDT)
+      }
+      const [i] = (await sdk.getFuturesContractConfig({productType,symbol})).data
+      return rules(new D(unit(i.pricePlace)).times(i.priceEndStep).toFixed(),i.sizeMultiplier,i.minTradeNum,i.minTradeUSDT)
+    },
+    async snapshot() {
+      const [b] = (spot ? await sdk.getSpotTicker({symbol}) : await sdk.getFuturesTicker({symbol,productType})).data
+      return tick(p,b.bidPr,b.askPr,b.lastPr,Number(b.ts))
+    },
+    async openOrders() {
+      const rows = spot ? (await sdk.getSpotOpenOrders({symbol})).data : (await sdk.getFuturesOpenOrders({symbol,productType})).data.entrustedList
+      return (rows ?? []).map(x => orderId(x.orderId))
+    },
+    async place(o) {
+      const args = {symbol,side:o.side,price:o.price,size:o.size,orderType:'limit' as const,force:o.tif === 'IOC' ? 'ioc' as const : 'gtc' as const}
+      const r = spot ? await sdk.spotSubmitOrder(args) : await sdk.futuresSubmitOrder({...args,productType,marginCoin,marginMode:'crossed'})
+      return {id:orderId(r.data.orderId)}
+    },
+    async cancel(id) { if (spot) await sdk.spotCancelOrder({symbol,orderId:id}); else await sdk.futuresCancelOrder({symbol,productType,marginCoin,orderId:id}) }
+  }
+}
